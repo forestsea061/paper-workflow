@@ -14,8 +14,10 @@ import json
 import shutil
 from pathlib import Path
 
-REQUIRED_BUNDLE_FILES: list[tuple[str, str]] = [
-    ("prompts/06_independent_audit.md", "AUDIT_PROMPT.md"),
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SUPPORTED_PROFILES = {"default", "history-edu"}
+
+CORE_BUNDLE_FILES: list[tuple[str, str]] = [
     ("manuscript.md", "manuscript.md"),
     ("protocol.md", "protocol.md"),
     ("evidence.csv", "evidence.csv"),
@@ -29,6 +31,9 @@ EXCLUDED_ITEMS: list[str] = [
     "prompts/03_evidence_extraction.md",
     "prompts/04_contradictions.md",
     "prompts/05_evidence_gated_writing.md",
+    "prompts/history-edu/05_history_evidence_drafting.md",
+    "prompts/history-edu/07_aigc_polish_guarded.md",
+    "prompts/history-edu/08_rebuttal_evidence_response.md",
     "protocol.lock",
     ".git/",
 ]
@@ -42,15 +47,48 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def build_bundle(root: Path, output_dir: Path) -> dict[str, object]:
+def _resolve_profile_file(root: Path, rel_root: str, rel_repo: str) -> Path:
+    candidate = root / rel_root
+    if candidate.is_file():
+        return candidate
+    return REPO_ROOT / rel_repo
+
+
+def build_bundle(
+    root: Path,
+    output_dir: Path,
+    profile: str = "default",
+) -> dict[str, object]:
     """生成隔离审查目录并写入 MANIFEST.json。"""
+    if profile not in SUPPORTED_PROFILES:
+        raise ValueError(f"不支持的 profile: {profile}")
+
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     included: list[dict[str, str]] = []
 
-    for src_rel, dst_rel in REQUIRED_BUNDLE_FILES:
+    if profile == "history-edu":
+        audit_prompt_src = _resolve_profile_file(
+            root,
+            "prompts/history-edu/06_roundtable_clean_room.md",
+            "prompts/history-edu/06_roundtable_clean_room.md",
+        )
+    else:
+        audit_prompt_src = _resolve_profile_file(
+            root,
+            "prompts/06_independent_audit.md",
+            "prompts/06_independent_audit.md",
+        )
+    if not audit_prompt_src.is_file():
+        raise FileNotFoundError(f"缺少 Clean-Room 审查提示词: {audit_prompt_src}")
+
+    audit_prompt_dst = output_dir / "AUDIT_PROMPT.md"
+    shutil.copy2(audit_prompt_src, audit_prompt_dst)
+    included.append({"path": "AUDIT_PROMPT.md", "sha256": sha256_file(audit_prompt_dst)})
+
+    for src_rel, dst_rel in CORE_BUNDLE_FILES:
         src = root / src_rel
         if not src.is_file():
             raise FileNotFoundError(f"缺少 Clean-Room 审查必需文件: {src}")
@@ -58,6 +96,19 @@ def build_bundle(root: Path, output_dir: Path) -> dict[str, object]:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         included.append({"path": dst_rel, "sha256": sha256_file(dst)})
+
+    if profile == "history-edu":
+        catalog_src = _resolve_profile_file(
+            root,
+            "textbook_catalog.json",
+            "profiles/history-edu/textbook_catalog.json",
+        )
+        if catalog_src.is_file():
+            catalog_dst = output_dir / "textbook_catalog.json"
+            shutil.copy2(catalog_src, catalog_dst)
+            included.append(
+                {"path": "textbook_catalog.json", "sha256": sha256_file(catalog_dst)}
+            )
 
     sources_src = root / "sources"
     sources_dst = output_dir / "sources"
@@ -81,6 +132,7 @@ def build_bundle(root: Path, output_dir: Path) -> dict[str, object]:
 
     manifest = {
         "purpose": "Clean-room independent audit bundle (isolated from drafting context)",
+        "profile": profile,
         "included_files": included,
         "excluded_items": EXCLUDED_ITEMS,
     }
@@ -102,6 +154,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="输出目录（默认: <root>/audit/bundle）",
     )
+    parser.add_argument(
+        "--profile",
+        choices=sorted(SUPPORTED_PROFILES),
+        default="default",
+        help="工作流配置档（default 或 history-edu）",
+    )
     return parser.parse_args()
 
 
@@ -109,9 +167,9 @@ def main() -> int:
     args = parse_args()
     root = args.root.resolve()
     output_dir = (args.output or (root / "audit" / "bundle")).resolve()
-    manifest = build_bundle(root, output_dir)
+    manifest = build_bundle(root, output_dir, profile=args.profile)
 
-    print(f"[build_audit_bundle] 已生成 Clean-Room 审查包: {output_dir}")
+    print(f"[build_audit_bundle:{args.profile}] 已生成 Clean-Room 审查包: {output_dir}")
     print(f"  纳入文件数: {len(manifest['included_files'])} | 已刻意排除: {', '.join(EXCLUDED_ITEMS)}")
     print("\n下一步：请另开一个完全空白的 Codex / Claude Code 会话，避免带入写作历史：")
     print(f"  - Codex      : codex --cd {output_dir} \"请严格遵循 AUDIT_PROMPT.md 逐段审查 manuscript.md，并输出报告到 ../audit_report.md\"")

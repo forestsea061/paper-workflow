@@ -1,0 +1,3 @@
+search_id,date,database,query,filters,results_count,title_abstract_screened,fulltext_assessed,included_count,exclusion_reasons,operator,notes
+SRCH-001,2026-12-01,CNKI,"(""统编高中历史"" OR ""选择性必修"") AND (""栏目互证"" OR ""赋役制度"") AND ""历史解释""","year>=2020; journal=CSSCI,中历参,历史教学",68,24,8,2,"纯高考真题解析无教学设计(14); 未涉及跨册栏目整合(10)",Researcher A,[历史教研模板示例] 期刊文献检索与筛选漏斗
+SRCH-002,2026-12-02,统编教材全五册目录索引,"(""一条鞭法"" OR ""摊丁入亩"" OR ""白银"" OR ""黄册"")","books=纲要上,选必1,选必2",12,9,5,3,"仅一句概述无辅助栏目支撑(4); 与明清赋役主线关联较弱(2)",Researcher A,[历史教研模板示例] 跨册教材正文与辅助栏目定位

@@ -37,3 +37,9 @@ jobs:
 
       - name: Test AI disclosure generation
         run: python3 scripts/export_ai_disclosure.py --output /tmp/ai_disclosure_ci.md
+
+      - name: Validate history-edu profile (draft mode)
+        run: python3 scripts/validate_workflow.py --profile history-edu --root profiles/history-edu/demo
+
+      - name: Test history-edu clean-room roundtable bundle
+        run: python3 scripts/build_audit_bundle.py --profile history-edu --root profiles/history-edu/demo --output /tmp/audit_bundle_history_ci
