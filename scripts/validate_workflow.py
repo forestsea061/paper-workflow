@@ -28,8 +28,17 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from history_edu_checks import (  # noqa: E402
+    check_dat_privacy,
+    check_gbt7714_citation_mapping,
+    check_style_and_overclaims,
+    check_textbook_citations,
+)
 from protocol_lock import verify_protocol  # noqa: E402
 from sync_evidence_xlsx import EVIDENCE_COLUMNS, normalize_verified_flag  # noqa: E402
+
+REPO_ROOT = SCRIPTS_DIR.parent
+SUPPORTED_PROFILES = {"default", "history-edu"}
 
 SEARCH_LOG_COLUMNS = [
     "search_id",
@@ -49,14 +58,34 @@ SEARCH_LOG_COLUMNS = [
 VALID_CLAIM_TYPES = {"primary_finding", "secondary_citation", "author_inference"}
 VALID_EVIDENCE_LEVELS = {"I", "II", "III", "IV", "V"}
 EVIDENCE_ID_RE = re.compile(r"^EV-[0-9]{3,}$")
-CON_HEADING_RE = re.compile(r"^#{2,4}\s+(CON-[0-9]{2,})\b", re.MULTILINE)
 EV_TOKEN_RE = re.compile(r"\b(EV-[0-9]{3,})\b")
-CON_TOKEN_RE = re.compile(r"\b(CON-[0-9]{2,})\b")
 BRACKET_CITE_RE = re.compile(r"\[(\s*EV-[0-9]{3,}(?:\s*[,;]\s*EV-[0-9]{3,})*\s*)\]")
+
+HISTORY_EVIDENCE_ID_RE = re.compile(r"^(?:EV|LIT|STD|SRC|DAT)-[0-9]{3,}$")
+HISTORY_EV_TOKEN_RE = re.compile(r"\b((?:EV|LIT|STD|SRC|DAT)-[0-9]{3,})\b")
+HISTORY_BRACKET_CITE_RE = re.compile(
+    r"\[(\s*(?:EV|LIT|STD|SRC|DAT)-[0-9]{3,}(?:\s*[,;]\s*(?:EV|LIT|STD|SRC|DAT)-[0-9]{3,})*\s*)\]"
+)
+
+CON_HEADING_RE = re.compile(r"^#{2,4}\s+(CON-[0-9]{2,})\b", re.MULTILINE)
+CON_TOKEN_RE = re.compile(r"\b(CON-[0-9]{2,})\b")
 EVIDENCE_NEEDED_RE = re.compile(r"\[EVIDENCE NEEDED(?::([^\]]*))?\]")
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 SKIP_HYGIENE_DIRS = {".git", "build", "__pycache__", ".venv", "venv", "tests"}
+
+
+def get_id_patterns(
+    profile: str = "default",
+) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
+    """根据工作流配置返回证据 ID 校验与引用提取正则。"""
+    if profile == "history-edu":
+        return (
+            HISTORY_EVIDENCE_ID_RE,
+            HISTORY_EV_TOKEN_RE,
+            HISTORY_BRACKET_CITE_RE,
+        )
+    return EVIDENCE_ID_RE, EV_TOKEN_RE, BRACKET_CITE_RE
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("GitHub Classic Token", re.compile(r"ghp_[A-Za-z0-9]{20,}")),
@@ -160,8 +189,13 @@ def check_search_log(root: Path, report: ValidationReport) -> None:
                     )
 
 
-def check_evidence_table(root: Path, report: ValidationReport) -> dict[str, dict[str, str]]:
+def check_evidence_table(
+    root: Path,
+    report: ValidationReport,
+    profile: str = "default",
+) -> dict[str, dict[str, str]]:
     """校验 evidence.csv 结构与字段规范，并返回按 evidence_id 索引的字典。"""
+    id_re, _, _ = get_id_patterns(profile)
     path = root / "evidence.csv"
     evidence_map: dict[str, dict[str, str]] = {}
     if not path.is_file():
@@ -178,15 +212,20 @@ def check_evidence_table(root: Path, report: ValidationReport) -> dict[str, dict
             report.add_error(f"evidence.csv 缺少必需列: {', '.join(missing)}")
             return evidence_map
 
+        id_hint = (
+            "EV-001 或 LIT-001/STD-001/SRC-001/DAT-001"
+            if profile == "history-edu"
+            else "EV-001"
+        )
         for row_num, raw in enumerate(reader, start=2):
             row = {col: (raw.get(col) or "").strip() for col in EVIDENCE_COLUMNS}
             if not any(row.values()):
                 continue
 
             ev_id = row["evidence_id"]
-            if not EVIDENCE_ID_RE.match(ev_id):
+            if not id_re.match(ev_id):
                 report.add_error(
-                    f"evidence.csv 第 {row_num} 行 evidence_id '{ev_id}' 格式无效（应类似 EV-001）"
+                    f"evidence.csv 第 {row_num} 行 evidence_id '{ev_id}' 格式无效（应类似 {id_hint}）"
                 )
             elif ev_id in evidence_map:
                 report.add_error(f"evidence.csv 存在重复 evidence_id: {ev_id}")
@@ -232,8 +271,10 @@ def check_contradictions(
     root: Path,
     evidence_map: dict[str, dict[str, str]],
     report: ValidationReport,
+    profile: str = "default",
 ) -> list[str]:
-    """解析 contradictions.md 中登记的 CON-xx 编号并校验其引用的 EV-xxx。"""
+    """解析 contradictions.md 中登记的 CON-xx 编号并校验其引用的证据编号。"""
+    _, token_re, _ = get_id_patterns(profile)
     path = root / "contradictions.md"
     if not path.is_file():
         report.add_error("缺少文献矛盾台账 contradictions.md")
@@ -246,7 +287,7 @@ def check_contradictions(
         if cid not in con_ids:
             con_ids.append(cid)
 
-    for ev_ref in sorted(set(EV_TOKEN_RE.findall(text))):
+    for ev_ref in sorted(set(token_re.findall(text))):
         if ev_ref not in evidence_map:
             report.add_error(
                 f"contradictions.md 引用了未在 evidence.csv 定义的证据编号: {ev_ref}"
@@ -255,13 +296,14 @@ def check_contradictions(
     return con_ids
 
 
-def extract_manuscript_citations(text: str) -> list[str]:
-    """提取正文中 [...] 格式的 EV-xxx 引用，排除 [EVIDENCE NEEDED: ...] 占位符。"""
+def extract_manuscript_citations(text: str, profile: str = "default") -> list[str]:
+    """提取正文中 [...] 格式的证据引用，排除 [EVIDENCE NEEDED: ...] 占位符。"""
+    _, token_re, bracket_re = get_id_patterns(profile)
     stripped = EVIDENCE_NEEDED_RE.sub(" ", text)
     cited: list[str] = []
-    for match in BRACKET_CITE_RE.finditer(stripped):
+    for match in bracket_re.finditer(stripped):
         group_text = match.group(1)
-        for ev_id in EV_TOKEN_RE.findall(group_text):
+        for ev_id in token_re.findall(group_text):
             cited.append(ev_id)
     return cited
 
@@ -272,6 +314,7 @@ def check_manuscript_gates(
     con_ids: list[str],
     report: ValidationReport,
     release_mode: bool = False,
+    profile: str = "default",
 ) -> None:
     """校验 manuscript.md 的已核实引用门禁、矛盾覆盖与 [EVIDENCE NEEDED]。"""
     path = root / "manuscript.md"
@@ -282,9 +325,10 @@ def check_manuscript_gates(
     text = path.read_text(encoding="utf-8")
 
     # 1. 证据引用门禁
-    cited_ids = extract_manuscript_citations(text)
+    cited_ids = extract_manuscript_citations(text, profile=profile)
     if not cited_ids:
-        report.add_warning("manuscript.md 中未检测到任何 [EV-xxx] 证据引用")
+        label = "[EV/LIT/STD/SRC/DAT-xxx]" if profile == "history-edu" else "[EV-xxx]"
+        report.add_warning(f"manuscript.md 中未检测到任何 {label} 证据引用")
 
     seen_cited: set[str] = set()
     for ev_id in cited_ids:
@@ -387,18 +431,77 @@ def check_hygiene(root: Path, report: ValidationReport) -> None:
                 report.add_error(f"[疑似凭据泄露] {rel.as_posix()} 命中模式: {label}")
 
 
+def check_rules_sync(root: Path, report: ValidationReport) -> None:
+    """若同时存在 AGENTS.md 与 CLAUDE.md，校验二者共享规则正文保持完全同步。"""
+    agents_path = root / "AGENTS.md"
+    claude_path = root / "CLAUDE.md"
+    if not (agents_path.is_file() and claude_path.is_file()):
+        return
+
+    marker = "\n## 一、"
+    agents_text = agents_path.read_text(encoding="utf-8")
+    claude_text = claude_path.read_text(encoding="utf-8")
+    a_idx = agents_text.find(marker)
+    c_idx = claude_text.find(marker)
+    if a_idx == -1 or c_idx == -1 or agents_text[a_idx:] != claude_text[c_idx:]:
+        report.add_error(
+            "[规则文件不同步] AGENTS.md 与 CLAUDE.md 正文规则存在差异，请保持完全同步。"
+        )
+
+
+def _resolve_profile_config(root: Path, filename: str) -> Path:
+    local = root / filename
+    if local.is_file():
+        return local
+    return REPO_ROOT / "profiles" / "history-edu" / filename
+
+
 def run_validation(
     root: Path,
     release_mode: bool = False,
     ignore_lock: bool = False,
+    profile: str = "default",
 ) -> ValidationReport:
-    """执行全部 7 项工作流门禁检查。"""
+    """执行全部工作流门禁检查（支持 default 与 history-edu 两种 profile）。"""
+    if profile not in SUPPORTED_PROFILES:
+        raise ValueError(f"不支持的 profile: {profile}")
+
     report = ValidationReport()
+    check_rules_sync(root, report)
     check_protocol_lock(root, report, ignore_lock=ignore_lock)
     check_search_log(root, report)
-    evidence_map = check_evidence_table(root, report)
-    con_ids = check_contradictions(root, evidence_map, report)
-    check_manuscript_gates(root, evidence_map, con_ids, report, release_mode=release_mode)
+    evidence_map = check_evidence_table(root, report, profile=profile)
+    con_ids = check_contradictions(root, evidence_map, report, profile=profile)
+    check_manuscript_gates(
+        root,
+        evidence_map,
+        con_ids,
+        report,
+        release_mode=release_mode,
+        profile=profile,
+    )
+    if profile == "history-edu":
+        check_dat_privacy(evidence_map, report)
+        manuscript_path = root / "manuscript.md"
+        if manuscript_path.is_file():
+            manuscript_text = manuscript_path.read_text(encoding="utf-8")
+            check_gbt7714_citation_mapping(
+                manuscript_text,
+                report,
+                release_mode=release_mode,
+            )
+            check_textbook_citations(
+                manuscript_text,
+                _resolve_profile_config(root, "textbook_catalog.json"),
+                report,
+            )
+            check_style_and_overclaims(
+                manuscript_text,
+                evidence_map,
+                _resolve_profile_config(root, "style_rules.json"),
+                report,
+                release_mode=release_mode,
+            )
     check_audit_log(root, report)
     check_hygiene(root, report)
     return report
@@ -422,17 +525,29 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="仅在方案尚未冻结的初始起草阶段跳过 protocol.lock 校验",
     )
+    parser.add_argument(
+        "--profile",
+        choices=sorted(SUPPORTED_PROFILES),
+        default="default",
+        help="校验配置档（default 或 history-edu）",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     root = args.root.resolve()
-    report = run_validation(root, release_mode=args.release, ignore_lock=args.ignore_lock)
+    report = run_validation(
+        root,
+        release_mode=args.release,
+        ignore_lock=args.ignore_lock,
+        profile=args.profile,
+    )
 
     mode = "RELEASE" if args.release else "DRAFT"
+    profile_tag = f":{args.profile}" if args.profile != "default" else ""
     print(
-        f"[validate_workflow:{mode}] Errors: {len(report.errors)} | "
+        f"[validate_workflow:{mode}{profile_tag}] Errors: {len(report.errors)} | "
         f"Warnings: {len(report.warnings)} | Infos: {len(report.infos)}"
     )
     for item in report.errors:

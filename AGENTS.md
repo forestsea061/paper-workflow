@@ -40,17 +40,25 @@
 - `prompts/04_contradictions.md` — 交叉对比生成 `contradictions.md`
 - `prompts/05_evidence_gated_writing.md` — 基于已核实证据撰写 `manuscript.md`
 - `prompts/06_independent_audit.md` — Clean-Room 独立审查（逐段核对 4 项风险）
+- 高中历史教研特化版（`--profile history-edu`，支持 `LIT/STD/SRC/DAT` 四类证据前缀）：
+  - `prompts/history-edu/05_history_evidence_drafting.md` — 历史教研证据门控写作（含 5 类防编造红旗、GB/T 7714 映射与 D0/D1 实证门禁）
+  - `prompts/history-edu/06_roundtable_clean_room.md` — Clean-Room 双视角圆桌盲审（教研员 vs 实证测量专家）
+  - `prompts/history-edu/07_aigc_polish_guarded.md` — 事实保护锁式去 AI 腔润色
+  - `prompts/history-edu/08_rebuttal_evidence_response.md` — 期刊返修证据指针回应
 
 ---
 
 ## 四、常用检验与同步命令
 
 ```bash
-make validate        # 运行全套工作流门禁（锁校验、证据门禁、矛盾覆盖、敏感扫描）
-make release-check   # 定稿发布门禁（只要仍有 [EVIDENCE NEEDED] 即报错阻断）
-make excel           # 从 Git 真源 evidence.csv 导出带样式与下拉校验的 evidence.xlsx
-make sync-from-excel # 将人工在 evidence.xlsx 中勾选核实后的结果回写 evidence.csv
-make audit-bundle    # 生成隔离了写作对话和 audit_log.md 的独立审查包 audit/bundle/
-make disclosure      # 从 audit_log.md 生成投稿用中英文 AI 使用声明
-make test            # 运行全部自动化单元测试
+make validate              # 运行全套工作流门禁（锁校验、证据门禁、矛盾覆盖、敏感扫描）
+make release-check         # 定稿发布门禁（只要仍有 [EVIDENCE NEEDED] 即报错阻断）
+make excel                 # 从 Git 真源 evidence.csv 导出带样式与下拉校验的 evidence.xlsx
+make sync-from-excel       # 将人工在 evidence.xlsx 中勾选核实后的结果回写 evidence.csv
+make audit-bundle          # 生成隔离了写作对话和 audit_log.md 的独立审查包 audit/bundle/
+make disclosure            # 从 audit_log.md 生成投稿用中英文 AI 使用声明
+make validate-history      # 运行历史教研特化版门禁（课名核对、GB/T 7714 映射、措辞/AI腔、隐私检查）
+make release-check-history # 历史教研定稿门禁（存在 [EVIDENCE NEEDED] 或无 DAT-xxx 实证宣称即阻断）
+make audit-bundle-history  # 生成双视角圆桌 Clean-Room 独立审查包
+make test                  # 运行全部自动化单元测试
 ```

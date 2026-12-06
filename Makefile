@@ -1,8 +1,10 @@
 .DEFAULT_GOAL := help
 
 PYTHON ?= python3
+HISTORY_ROOT ?= profiles/history-edu/demo
 
-.PHONY: help freeze verify-lock excel sync-from-excel validate release-check audit-bundle disclosure word pdf test clean
+.PHONY: help freeze verify-lock excel sync-from-excel validate release-check audit-bundle disclosure word pdf test clean \
+       freeze-history excel-history sync-from-excel-history validate-history release-check-history audit-bundle-history
 
 help:
 	@echo "可用命令："
@@ -18,6 +20,14 @@ help:
 	@echo "  make pdf              通过 Pandoc 将 manuscript.md 导出为 build/manuscript.pdf"
 	@echo "  make test             运行全套单元测试"
 	@echo "  make clean            清理临时构建产物、审查包与缓存"
+	@echo ""
+	@echo "历史教研特化版命令（可通过 HISTORY_ROOT=/path/to/paper 指定目录）："
+	@echo "  make freeze-history          冻结 HISTORY_ROOT 中的 protocol.md"
+	@echo "  make excel-history           导出 HISTORY_ROOT/evidence.xlsx"
+	@echo "  make sync-from-excel-history 从 HISTORY_ROOT/evidence.xlsx 回写 CSV"
+	@echo "  make validate-history        运行 --profile history-edu 草稿门禁（含课名/GB7714/AI腔）"
+	@echo "  make release-check-history   运行 --profile history-edu 定稿门禁"
+	@echo "  make audit-bundle-history    生成双视角圆桌 Clean-Room 独立审查包"
 
 freeze:
 	$(PYTHON) scripts/protocol_lock.py freeze
@@ -42,6 +52,24 @@ audit-bundle:
 
 disclosure:
 	$(PYTHON) scripts/export_ai_disclosure.py --output audit/ai_disclosure.md
+
+freeze-history:
+	$(PYTHON) scripts/protocol_lock.py --root $(HISTORY_ROOT) freeze
+
+excel-history:
+	$(PYTHON) scripts/sync_evidence_xlsx.py export --root $(HISTORY_ROOT)
+
+sync-from-excel-history:
+	$(PYTHON) scripts/sync_evidence_xlsx.py import --root $(HISTORY_ROOT)
+
+validate-history:
+	$(PYTHON) scripts/validate_workflow.py --profile history-edu --root $(HISTORY_ROOT)
+
+release-check-history:
+	$(PYTHON) scripts/validate_workflow.py --profile history-edu --root $(HISTORY_ROOT) --release
+
+audit-bundle-history:
+	$(PYTHON) scripts/build_audit_bundle.py --profile history-edu --root $(HISTORY_ROOT)
 
 word:
 	@command -v pandoc >/dev/null 2>&1 || { \

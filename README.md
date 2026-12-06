@@ -1,6 +1,6 @@
 # Evidence-First Paper Workflow（循证 AI 论文写作与独立审查工作流）
 
-[![Verify Evidence Workflow](https://github.com/YOUR_USERNAME/YOUR_REPO/actions/workflows/verify-workflow.yml/badge.svg)](https://github.com/YOUR_USERNAME/YOUR_REPO/actions/workflows/verify-workflow.yml)
+[![Verify Evidence Workflow](https://github.com/forestsea061/paper-workflow/actions/workflows/verify-workflow.yml/badge.svg)](https://github.com/forestsea061/paper-workflow/actions/workflows/verify-workflow.yml)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-blue.svg)](LICENSE-CODE)
 [![Paper & Docs License: CC BY 4.0](https://img.shields.io/badge/Paper%20License-CC%20BY%204.0-lightgrey.svg)](LICENSE-PAPER)
 
@@ -133,7 +133,28 @@ make pdf    # 导出至 build/manuscript.pdf（需同时配置 LaTeX/Typst PDF �
 
 ---
 
-## 七、开源协议与引用
+## 七、高中历史教研特化版（`--profile history-edu`）
+
+面向《中学历史教学参考》《历史教学》等中学历史教研论文，本仓库内置可独立启用的 **`history-edu`** 配置档（`profiles/history-edu/` + `prompts/history-edu/`），在保持通用工作流零外部依赖的前提下新增以下特化门禁：
+
+1. **四类学科证据前缀**：支持 `[LIT-xxx]`（期刊/专著）、`[STD-xxx]`（课标/统编教材）、`[SRC-xxx]`（原始史料）、`[DAT-xxx]`（课堂实证与学生样卷）；并在 `DAT-xxx` 字段中拦截疑似未脱敏手机号与身份证号。
+2. **GB/T 7714 正文-文末一一映射**：自动提取正文数字角标（支持 `[1]`、`[1-3]` 及导出转义形式）与文末 `## 参考文献`，阻断“文末孤立文献”与“正文悬空角标”，并检查 `[J]/[M]/[S]` 文献类型标识。
+3. **统编全五册标准课名校验**：依据 [textbook_catalog.json](profiles/history-edu/textbook_catalog.json) 核验《中外历史纲要（上/下）》及《选择性必修 1/2/3》全部课号与课名，拦截混写错名，并对 2019 旧版与现行修订版《纲要（上）》课序差异给出版本提醒。
+4. **措辞分寸、去 AI 腔与 D0/D1 实证落差门禁**：依据 [style_rules.json](profiles/history-edu/style_rules.json) 扫描高危绝对化表述与中文教研 AI 腔（自动豁免引号内原文史料/教材摘录）；若台账中尚无已核实 `DAT-xxx` 课堂实证数据，则在正文宣称“教学实践表明显著提升”时触发告警或定稿阻断。
+5. **Clean-Room 双视角圆桌审查与保护锁润色**：`make audit-bundle-history` 将 [06_roundtable_clean_room.md](prompts/history-edu/06_roundtable_clean_room.md)（一线历史教研员 vs 教育实证测量专家）与教材目录打包至独立审查目录；配套 [07_aigc_polish_guarded.md](prompts/history-edu/07_aigc_polish_guarded.md) 与 [08_rebuttal_evidence_response.md](prompts/history-edu/08_rebuttal_evidence_response.md) 用于不伤及史料页码的降 AI 腔润色与期刊返修回应。
+
+**快速体验内置历史教研模板示例（或指定自己的论文目录）**：
+
+```bash
+make validate-history                              # 运行 profiles/history-edu/demo 示例草稿门禁
+make audit-bundle-history                          # 构建 Clean-Room 双视角圆桌审查包
+HISTORY_ROOT=/path/to/your-history-paper make validate-history
+HISTORY_ROOT=/path/to/your-history-paper make release-check-history
+```
+
+---
+
+## 八、开源协议与引用
 
 - **双开源协议**（详见 [LICENSE](LICENSE)）：
   - 脚本、测试与自动化工作流（`scripts/`、`tests/`、`.github/`、`Makefile`）：[MIT License](LICENSE-CODE)
