@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this evidence-first AI paper writing workflow, please cite it using the metadata below."
+title: "Evidence-First Paper Workflow: A Six-File & Clean-Room Audit Framework for Codex and Claude Code"
+type: software
+authors:
+  - family-names: "Your"
+    given-names: "Name"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+version: 0.1.0
+date-released: 2026-12-05
+license: MIT
+repository-code: "https://github.com/YOUR_USERNAME/YOUR_REPO"
+keywords:
+  - evidence-based-writing
+  - academic-writing
+  - codex
+  - claude-code
+  - reproducible-research
+  - prisma

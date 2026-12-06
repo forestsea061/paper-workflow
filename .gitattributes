@@ -1,0 +1,13 @@
+# 统一使用 LF 行尾，保证跨平台计算 protocol.md 的 SHA-256 冻结锁完全一致
+* text=auto eol=lf
+
+*.md text eol=lf
+*.csv text eol=lf
+*.py text eol=lf
+*.lock text eol=lf
+*.yml text eol=lf
+Makefile text eol=lf
+
+*.xlsx binary
+*.pdf binary
+*.docx binary

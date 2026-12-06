@@ -1,0 +1,15 @@
+Dual Licensing Notice
+=====================
+
+This repository separates the license for executable tooling from the license
+for workflow templates, prompts, and documentation:
+
+1. Scripts, Tests, and CI Workflows
+   (located in `scripts/`, `tests/`, `.github/`, and `Makefile`)
+   are licensed under the MIT License. See `LICENSE-CODE` for the full text.
+
+2. Workflow Templates, Prompts, and Documentation
+   (located in `prompts/`, `audit/`, `README.md`, `AGENTS.md`, `CLAUDE.md`,
+   and template manuscripts)
+   are licensed under the Creative Commons Attribution 4.0 International
+   License (CC BY 4.0). See `LICENSE-PAPER` for details.

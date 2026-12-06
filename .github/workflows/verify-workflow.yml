@@ -1,0 +1,39 @@
+name: Verify Evidence Workflow
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate workflow gates (draft mode)
+        run: python3 scripts/validate_workflow.py
+
+      - name: Test Excel export smoke check
+        run: python3 scripts/sync_evidence_xlsx.py export --output /tmp/evidence_ci.xlsx
+
+      - name: Test clean-room audit bundle build
+        run: python3 scripts/build_audit_bundle.py --output /tmp/audit_bundle_ci
+
+      - name: Test AI disclosure generation
+        run: python3 scripts/export_ai_disclosure.py --output /tmp/ai_disclosure_ci.md

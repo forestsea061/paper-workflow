@@ -1,0 +1,3 @@
+search_id,date,database,query,filters,results_count,title_abstract_screened,fulltext_assessed,included_count,exclusion_reasons,operator,notes
+SRCH-001,2026-12-01,ExampleDB-Scholar,"(""evidence-based writing"" OR ""retrieval augmented"") AND (""citation accuracy"" OR ""hallucination"")","year>=2022; lang=en,zh; peer_reviewed=true",148,45,12,3,"非实证评论(18); 缺样本量与评测指标(15); 与RQ1/RQ2无关(9)",Researcher A + Codex,[模板示例数据] 首次按 protocol.md 策略检索
+SRCH-002,2026-12-02,ExampleDB-PubMed,"(""large language model"" OR ""AI assistant"") AND (""randomized controlled"" OR ""cohort"") AND ""accuracy""","year>=2023; study_type=trial,cohort",64,22,7,2,"任务非文献写作场景(11); 仅定性访谈无量化指标(4)",Researcher A + Claude Code,[模板示例数据] 补充对照试验与纵向队列检索
