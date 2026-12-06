@@ -35,6 +35,7 @@ NUMERIC_CITE_RE = re.compile(
 
 PHONE_RE = re.compile(r"(?<![\d.])1[3-9]\d{9}(?!\d)")
 ID_CARD_RE = re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")
+MAP_TITLE_SUFFIX_RE = re.compile(r"图(?:[（(][^）)\n]*[）)])?$")
 
 
 class ReportSink(Protocol):
@@ -181,7 +182,10 @@ def check_textbook_citations(
     all_aliases.sort(key=len, reverse=True)
     alias_pattern = "|".join(re.escape(a) for a in all_aliases)
     citation_re = re.compile(
-        rf"《?(?P<book>{alias_pattern})》?[^。\n；;《》第]{{0,16}}?第\s*(?P<num>\d+)\s*课[^。\n；;《》第]{{0,16}}?《(?P<title>[^》\n]{{2,40}})》"
+        rf"《?(?P<book>{alias_pattern})》?[^。\n；;《》第]{{0,16}}?第\s*(?P<num>\d+)\s*课\s*《(?P<title>[^》\n]{{2,40}})》"
+    )
+    lesson_only_re = re.compile(
+        rf"《?(?P<book>{alias_pattern})》?[^。\n；;《》第]{{0,16}}?第\s*(?P<num>\d+)\s*课(?!\s*《)"
     )
 
     body_without_code = FENCED_CODE_RE.sub(" ", manuscript_text)
@@ -197,10 +201,18 @@ def check_textbook_citations(
         norm_cited = normalize_title(cited_title)
 
         expected_current = lessons.get(num_str)
+        expected_legacy = legacy_lessons.get(num_str)
+
+        if expected_current is None and expected_legacy is None:
+            report.add_error(
+                f"[教材课号越界] 《{canonical_name}》不存在第 {num_str} 课（共 {len(lessons)} 课），"
+                f"请核查《{cited_title}》所属册别与课号"
+            )
+            continue
+
         if expected_current is not None and norm_cited == normalize_title(expected_current):
             continue
 
-        expected_legacy = legacy_lessons.get(num_str)
         if expected_legacy is not None and norm_cited == normalize_title(expected_legacy):
             cur_num = next(
                 (k for k, v in lessons.items() if normalize_title(v) == norm_cited),
@@ -218,15 +230,26 @@ def check_textbook_citations(
                 )
             continue
 
+        if MAP_TITLE_SUFFIX_RE.search(cited_title):
+            continue
+
         if expected_current is not None:
             report.add_error(
                 f"[教材课名错误] 《{canonical_name}》第 {num_str} 课被写作《{cited_title}》，"
                 f"现行统编教材标准课名为《{expected_current}》"
             )
-        else:
+
+    for match in lesson_only_re.finditer(body_without_code):
+        alias = match.group("book")
+        book = alias_to_book[alias]
+        canonical_name = str(book["canonical_name"])
+        lessons = book.get("lessons", {})  # type: ignore[assignment]
+        legacy_lessons = book.get("legacy_2019_lessons", {})  # type: ignore[assignment]
+        num_str = str(int(match.group("num")))
+        if num_str not in lessons and num_str not in legacy_lessons:
             report.add_error(
                 f"[教材课号越界] 《{canonical_name}》不存在第 {num_str} 课（共 {len(lessons)} 课），"
-                f"请核查《{cited_title}》所属册别与课号"
+                "请核查所属册别与课号"
             )
 
 

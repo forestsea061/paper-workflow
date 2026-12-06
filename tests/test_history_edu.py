@@ -185,12 +185,15 @@ class HistoryEduWorkflowTestCase(unittest.TestCase):
             ms_path = tmp_root / "manuscript.md"
             original = ms_path.read_text(encoding="utf-8")
 
-            # 错名 + 旧版课号 + 越界课号
+            # 错名 + 旧版课号 + 越界课号 + 合法课后接地图/书影不误报
             test_text = original.replace(
                 "## 参考文献",
                 "误写：《选择性必修2》第 7 课《古代的商业贸易与商业都市》。\n"
                 "旧版：《中外历史纲要（上）》第 14 课《清朝前中期的鼎盛与危机》。\n"
-                "越界：《选择性必修2》第 99 课《不存在的课程》。\n\n## 参考文献",
+                "越界：《选择性必修2》第 99 课《不存在的课程》。\n"
+                "越界无课名：《选择性必修2》第 98 课（P.40）。\n"
+                "地图引用：《中外历史纲要（上）》第 6 课《唐朝前期形势和边疆各族分布图（669年）》与《选择性必修3》第 9 课《丝绸之路路线示意图》。\n"
+                "史料书影：《中外历史纲要（上）》第 7 课（P.42）《大唐六典》书影。\n\n## 参考文献",
             )
             ms_path.write_text(test_text, encoding="utf-8")
             report = run_validation(
@@ -202,8 +205,12 @@ class HistoryEduWorkflowTestCase(unittest.TestCase):
             self.assertIn("《古代的商业贸易》", joined_err)
             self.assertIn("[教材课号越界]", joined_err)
             self.assertIn("第 99 课", joined_err)
+            self.assertIn("第 98 课", joined_err)
             self.assertIn("[教材版本课号差异]", joined_warn)
             self.assertIn("第 13 课", joined_warn)
+            self.assertNotIn("唐朝前期形势", joined_err)
+            self.assertNotIn("丝绸之路路线示意图", joined_err)
+            self.assertNotIn("大唐六典", joined_err)
 
     def test_style_overclaim_ai_tone_and_quote_exemption(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
